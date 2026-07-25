@@ -135,6 +135,7 @@
     </div>
 
     <div id="admin-controls" class="hidden">
+      
       <div class="dashboard-panel">
         <h3>📊 Results Summary</h3>
         <ul id="summary-list" class="tally-list"><li>Waiting for votes...</li></ul>
@@ -148,15 +149,26 @@
 
       <div class="dashboard-panel">
         <h3>⚙️ Update Poll Topic</h3>
+        
         <div class="input-group">
           <label>New Question / Topic</label>
           <input type="text" id="new-topic-title" placeholder="e.g., Where are we eating?" />
         </div>
+        
+        <div class="input-group">
+          <label>Topic Description</label>
+          <input type="text" id="new-topic-desc" placeholder="e.g., Pick a place for Friday lunch!" />
+        </div>
+
         <div class="input-group">
           <label>Choices (comma separated)</label>
           <input type="text" id="new-topic-choices" placeholder="e.g., Pizza, Burgers, Sushi" />
         </div>
+        
         <button onclick="app.updateTopic()">Set New Topic (Auto-clears old votes)</button>
+
+        <hr style="margin: 1.5rem 0; border: 0; border-top: 1px solid var(--border);">
+        <button class="danger" onclick="app.deleteTopic()">Delete Current Topic & Votes</button>
       </div>
     </div>
   </main>
@@ -206,13 +218,13 @@
 
       if (!this.state.topic || !this.state.topic.title) {
         titleEl.textContent = "No Active Poll";
-        subtitleEl.textContent = "The admin hasn't set a topic yet.";
+        subtitleEl.textContent = "There is no current vote right now. Come back later.";
         formEl.classList.add('hidden');
         return;
       }
 
       titleEl.textContent = this.state.topic.title;
-      subtitleEl.textContent = "Make your voice heard!";
+      subtitleEl.textContent = this.state.topic.description || "Make your voice heard!";
       formEl.classList.remove('hidden');
 
       this.state.topic.choices.forEach(choice => {
@@ -251,10 +263,18 @@
       const btn = document.getElementById('toggle-view-btn');
 
       if (voterMode.classList.contains('hidden')) {
+        // Switching from Admin back to Voter
         voterMode.classList.remove('hidden');
         adminMode.classList.add('hidden');
         btn.textContent = "Admin Login";
+        
+        // NEW: Lock the admin dashboard back up!
+        this.state.isAdminUnlocked = false;
+        document.getElementById('admin-controls').classList.add('hidden');
+        document.getElementById('admin-login').classList.remove('hidden');
+        document.getElementById('admin-password').value = '';
       } else {
+        // Switching from Voter to Admin
         voterMode.classList.add('hidden');
         adminMode.classList.remove('hidden');
         btn.textContent = "Back to Voting";
@@ -311,19 +331,31 @@
 
     updateTopic() {
       const title = document.getElementById('new-topic-title').value.trim();
+      const desc = document.getElementById('new-topic-desc').value.trim();
       const choicesStr = document.getElementById('new-topic-choices').value.trim();
+      
       if (!title || !choicesStr) return alert("Please provide a topic and at least one choice.");
 
       const choicesArray = choicesStr.split(',').map(c => c.trim()).filter(c => c);
 
-      set(ref(db, 'poll/topic'), { title, choices: choicesArray })
+      set(ref(db, 'poll/topic'), { title, description: desc, choices: choicesArray })
         .then(() => remove(ref(db, 'poll/votes')))
         .then(() => {
           alert("Topic updated and votes reset!");
           document.getElementById('new-topic-title').value = '';
+          document.getElementById('new-topic-desc').value = '';
           document.getElementById('new-topic-choices').value = '';
         })
         .catch(err => alert("Error: " + err.message));
+    },
+
+    deleteTopic() {
+      if (confirm("Are you sure you want to delete the topic and ALL votes? This will close the poll.")) {
+        remove(ref(db, 'poll/topic'))
+          .then(() => remove(ref(db, 'poll/votes')))
+          .then(() => alert("Poll closed and all data deleted."))
+          .catch(err => alert("Error: " + err.message));
+      }
     }
   };
 
