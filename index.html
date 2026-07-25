@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Live Voting Portal</title>
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --transition: all 0.2s ease;
+    }
+
+    * { box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
+    
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      margin: 0;
+      padding: 2rem 1rem;
+      display: flex;
+      justify-content: center;
+      line-height: 1.5;
+    }
+
+    .app-container {
+      background: var(--surface);
+      width: 100%;
+      max-width: 600px;
+      padding: 2rem;
+      border-radius: var(--radius);
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1, h2, h3 { margin: 0; color: var(--text-main); }
+    h1 { font-size: 1.5rem; }
+    h3 { font-size: 1.1rem; margin-bottom: 1rem; }
+    p { color: var(--text-muted); margin-bottom: 1rem; }
+
+    .input-group { margin-bottom: 1.5rem; }
+    label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
+    input {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: var(--transition);
+    }
+    input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }
+
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition);
+      width: 100%;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.outline { background: transparent; color: var(--primary); border: 2px solid var(--primary); width: auto; padding: 0.5rem 1rem; }
+    button.outline:hover { background: rgba(99, 102, 241, 0.1); }
+    button.danger { background: var(--danger); margin-top: 1rem; }
+    button.danger:hover { background: var(--danger-hover); }
+
+    .choices-grid { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .choice-btn { background: var(--bg); color: var(--text-main); border: 2px solid var(--border); text-align: left; font-size: 1rem; }
+    .choice-btn:hover { border-color: var(--primary); background: var(--surface); }
+    .choice-btn.selected { background: rgba(99, 102, 241, 0.1); border-color: var(--primary); color: var(--primary); }
+
+    .dashboard-panel { background: var(--bg); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; border: 1px solid var(--border); }
+    .tally-list, .vote-list { list-style: none; padding: 0; margin: 0; }
+    .tally-list li, .vote-list li { display: flex; justify-content: space-between; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+    .tally-list li:last-child, .vote-list li:last-child { border-bottom: none; }
+    .badge { background: var(--primary); color: white; padding: 0.25rem 0.75rem; border-radius: 99px; font-weight: bold; font-size: 0.85rem; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <header>
+    <h1>🗳️ Live Poll</h1>
+    <button id="toggle-view-btn" class="outline" onclick="app.toggleView()">Admin Login</button>
+  </header>
+
+  <main id="voter-view">
+    <h2 id="poll-title">Connecting to poll...</h2>
+    <p id="poll-subtitle">Please wait while we fetch the latest topic.</p>
+
+    <div id="voting-form" class="hidden">
+      <div class="input-group">
+        <label for="voter-name">Your Name</label>
+        <input type="text" id="voter-name" placeholder="Enter your name to vote" autocomplete="off" />
+      </div>
+      <div class="input-group">
+        <label>Select your choice:</label>
+        <div id="choices-container" class="choices-grid"></div>
+      </div>
+      <button onclick="app.submitVote()">Submit Vote</button>
+    </div>
+  </main>
+
+  <main id="admin-view" class="hidden">
+    <h2>Admin Dashboard</h2>
+    <p>Manage the poll and view real-time results.</p>
+
+    <div id="admin-login" class="dashboard-panel">
+      <div class="input-group">
+        <label>Master Password</label>
+        <input type="password" id="admin-password" placeholder="Enter password" />
+      </div>
+      <button onclick="app.verifyAdmin()">Unlock Dashboard</button>
+    </div>
+
+    <div id="admin-controls" class="hidden">
+      <div class="dashboard-panel">
+        <h3>📊 Results Summary</h3>
+        <ul id="summary-list" class="tally-list"><li>Waiting for votes...</li></ul>
+      </div>
+
+      <div class="dashboard-panel">
+        <h3>👀 Who Voted What</h3>
+        <ul id="detailed-votes-list" class="vote-list"><li>No votes yet.</li></ul>
+        <button class="danger" onclick="app.clearVotes()">Delete All Votes</button>
+      </div>
+
+      <div class="dashboard-panel">
+        <h3>⚙️ Update Poll Topic</h3>
+        <div class="input-group">
+          <label>New Question / Topic</label>
+          <input type="text" id="new-topic-title" placeholder="e.g., Where are we eating?" />
+        </div>
+        <div class="input-group">
+          <label>Choices (comma separated)</label>
+          <input type="text" id="new-topic-choices" placeholder="e.g., Pizza, Burgers, Sushi" />
+        </div>
+        <button onclick="app.updateTopic()">Set New Topic (Auto-clears old votes)</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
+  import { getDatabase, ref, set, onValue, remove } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyApmSDlCS-pgv4SJ19I0ghMgYjiJJRBFuQ",
+    authDomain: "voter101aorb.firebaseapp.com",
+    databaseURL: "https://voter101aorb-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "voter101aorb",
+    storageBucket: "voter101aorb.firebasestorage.app",
+    messagingSenderId: "627420863253",
+    appId: "1:627420863253:web:ad99f905590adabdb0671c",
+    measurementId: "G-0RS7BY1MM4"
+  };
+
+  const firebaseApp = initializeApp(firebaseConfig);
+  const db = getDatabase(firebaseApp);
+
+  window.app = {
+    state: { topic: null, votes: {}, selectedChoice: null, isAdminUnlocked: false },
+
+    init() {
+      onValue(ref(db, 'poll/topic'), (snapshot) => {
+        this.state.topic = snapshot.val();
+        this.renderVoterUI();
+        if (this.state.isAdminUnlocked) this.renderAdminDashboard();
+      });
+      onValue(ref(db, 'poll/votes'), (snapshot) => {
+        this.state.votes = snapshot.val() || {};
+        if (this.state.isAdminUnlocked) this.renderAdminDashboard();
+      });
+    },
+
+    renderVoterUI() {
+      const titleEl = document.getElementById('poll-title');
+      const subtitleEl = document.getElementById('poll-subtitle');
+      const formEl = document.getElementById('voting-form');
+      const choicesContainer = document.getElementById('choices-container');
+      
+      this.state.selectedChoice = null; 
+      choicesContainer.innerHTML = '';
+
+      if (!this.state.topic || !this.state.topic.title) {
+        titleEl.textContent = "No Active Poll";
+        subtitleEl.textContent = "The admin hasn't set a topic yet.";
+        formEl.classList.add('hidden');
+        return;
+      }
+
+      titleEl.textContent = this.state.topic.title;
+      subtitleEl.textContent = "Make your voice heard!";
+      formEl.classList.remove('hidden');
+
+      this.state.topic.choices.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.textContent = choice;
+        btn.onclick = () => {
+          document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          this.state.selectedChoice = choice;
+        };
+        choicesContainer.appendChild(btn);
+      });
+    },
+
+    submitVote() {
+      const nameInput = document.getElementById('voter-name');
+      const name = nameInput.value.trim();
+      if (!name) return alert("Please enter your name!");
+      if (!this.state.selectedChoice) return alert("Please select an option!");
+
+      set(ref(db, `poll/votes/${name}`), {
+        voter: name,
+        choice: this.state.selectedChoice,
+        timestamp: Date.now()
+      }).then(() => {
+        alert(`Thanks ${name}, your vote was recorded!`);
+        nameInput.value = ''; 
+      }).catch(err => alert("Error saving vote: " + err.message));
+    },
+
+    toggleView() {
+      const voterMode = document.getElementById('voter-view');
+      const adminMode = document.getElementById('admin-view');
+      const btn = document.getElementById('toggle-view-btn');
+
+      if (voterMode.classList.contains('hidden')) {
+        voterMode.classList.remove('hidden');
+        adminMode.classList.add('hidden');
+        btn.textContent = "Admin Login";
+      } else {
+        voterMode.classList.add('hidden');
+        adminMode.classList.remove('hidden');
+        btn.textContent = "Back to Voting";
+      }
+    },
+
+    verifyAdmin() {
+      const pass = document.getElementById('admin-password').value;
+      if (pass === 'password1234') {
+        this.state.isAdminUnlocked = true;
+        document.getElementById('admin-login').classList.add('hidden');
+        document.getElementById('admin-controls').classList.remove('hidden');
+        this.renderAdminDashboard();
+      } else {
+        alert("Incorrect password!");
+      }
+    },
+
+    renderAdminDashboard() {
+      const summaryList = document.getElementById('summary-list');
+      const detailsList = document.getElementById('detailed-votes-list');
+      const voteArray = Object.values(this.state.votes);
+
+      if (voteArray.length === 0) {
+        summaryList.innerHTML = "<li>No votes yet.</li>";
+        detailsList.innerHTML = "<li>No votes yet.</li>";
+        return;
+      }
+
+      const tally = {};
+      if (this.state.topic && this.state.topic.choices) {
+        this.state.topic.choices.forEach(c => tally[c] = 0);
+      }
+      voteArray.forEach(v => { tally[v.choice] = (tally[v.choice] || 0) + 1; });
+
+      summaryList.innerHTML = Object.entries(tally)
+        .sort((a, b) => b[1] - a[1]) 
+        .map(([choice, count]) => `<li><span>${choice}</span> <span class="badge">${count}</span></li>`)
+        .join('');
+
+      detailsList.innerHTML = voteArray
+        .sort((a, b) => b.timestamp - a.timestamp) 
+        .map(v => `<li><strong>${v.voter}</strong> <span>👉 ${v.choice}</span></li>`)
+        .join('');
+    },
+
+    clearVotes() {
+      if (confirm("Permanently delete all current votes?")) {
+        remove(ref(db, 'poll/votes'))
+          .then(() => alert("Votes cleared."))
+          .catch(err => alert("Error: " + err.message));
+      }
+    },
+
+    updateTopic() {
+      const title = document.getElementById('new-topic-title').value.trim();
+      const choicesStr = document.getElementById('new-topic-choices').value.trim();
+      if (!title || !choicesStr) return alert("Please provide a topic and at least one choice.");
+
+      const choicesArray = choicesStr.split(',').map(c => c.trim()).filter(c => c);
+
+      set(ref(db, 'poll/topic'), { title, choices: choicesArray })
+        .then(() => remove(ref(db, 'poll/votes')))
+        .then(() => {
+          alert("Topic updated and votes reset!");
+          document.getElementById('new-topic-title').value = '';
+          document.getElementById('new-topic-choices').value = '';
+        })
+        .catch(err => alert("Error: " + err.message));
+    }
+  };
+
+  window.app.init();
+</script>
+</body>
+</html>
